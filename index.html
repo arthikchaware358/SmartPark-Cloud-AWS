@@ -1,0 +1,235 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Campus Parking</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        header {
+            background: #12345a;
+            color: white;
+            padding: 24px;
+            text-align: center;
+        }
+
+        header h1 {
+            margin: 0 0 8px;
+        }
+
+        main {
+            max-width: 950px;
+            margin: 30px auto;
+            padding: 15px;
+        }
+
+        .summary {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+
+        .summary div {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            flex: 1;
+            min-width: 130px;
+            text-align: center;
+            box-shadow: 0 2px 8px #00000012;
+        }
+
+        .summary h2 {
+            margin: 8px 0 0;
+            font-size: 28px;
+        }
+
+        .parking-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 18px;
+        }
+
+        .slot {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            text-align: center;
+            border-top: 5px solid #16a34a;
+            box-shadow: 0 2px 8px #00000012;
+        }
+
+        .slot.Occupied {
+            border-color: #dc2626;
+        }
+
+        .slot.Reserved {
+            border-color: #d97706;
+        }
+
+        .slot h2 {
+            font-size: 26px;
+            margin: 5px;
+        }
+
+        .status {
+            font-weight: bold;
+            margin-top: 12px;
+        }
+
+        button {
+            background: #12345a;
+            color: white;
+            border: none;
+            padding: 12px 22px;
+            border-radius: 7px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        button:hover {
+            background: #1e4b7a;
+        }
+
+        #message {
+            margin-top: 15px;
+            color: #475569;
+        }
+
+        @media(max-width: 550px) {
+            .parking-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Smart Campus Parking</h1>
+    <p>Real-Time Parking Availability System</p>
+</header>
+
+<main>
+    <h2>Parking Overview</h2>
+
+    <section class="summary">
+        <div>
+            Available
+            <h2 id="available">0</h2>
+        </div>
+        <div>
+            Occupied
+            <h2 id="occupied">0</h2>
+        </div>
+        <div>
+            Reserved
+            <h2 id="reserved">0</h2>
+        </div>
+    </section>
+
+    <h2>Parking Slots</h2>
+
+    <section class="parking-grid" id="parkingGrid">
+        Loading parking data...
+    </section>
+
+    <button onclick="loadParkingData()">Refresh Status</button>
+
+    <p id="message">Connecting to parking system...</p>
+</main>
+
+<script>
+const API_URL =
+"https://1k3a4je72l.execute-api.ap-south-1.amazonaws.com/slots";
+
+let isLoading = false;
+
+async function loadParkingData() {
+
+    if (isLoading) return;
+
+    isLoading = true;
+
+    const message = document.getElementById("message");
+
+    try {
+        const response = await fetch(API_URL);
+
+        if (!response.ok) {
+            throw new Error("API request failed: " + response.status);
+        }
+
+        const data = await response.json();
+        const slots = data.parkingSlots || [];
+
+        let available = 0;
+        let occupied = 0;
+        let reserved = 0;
+
+        const grid = document.getElementById("parkingGrid");
+        grid.innerHTML = "";
+
+        slots.sort((a, b) => a.slotId.localeCompare(b.slotId));
+
+        slots.forEach(slot => {
+
+            if (slot.status === "Available") available++;
+            if (slot.status === "Occupied") occupied++;
+            if (slot.status === "Reserved") reserved++;
+
+            const card = document.createElement("div");
+            card.className = "slot " + slot.status;
+
+            const heading = document.createElement("h2");
+            heading.textContent = slot.slotId;
+
+            const status = document.createElement("p");
+            status.className = "status";
+            status.textContent = slot.status;
+
+            card.appendChild(heading);
+            card.appendChild(status);
+
+            grid.appendChild(card);
+        });
+
+        document.getElementById("available").textContent = available;
+        document.getElementById("occupied").textContent = occupied;
+        document.getElementById("reserved").textContent = reserved;
+
+        message.textContent = "Parking data updated successfully.";
+
+    } catch (error) {
+
+        message.textContent =
+        "Unable to load parking data: " + error.message;
+
+    } finally {
+        isLoading = false;
+    }
+}
+
+loadParkingData();
+
+setInterval(() => {
+    loadParkingData();
+}, 5000);
+
+</script>
+
+</body>
+</html>

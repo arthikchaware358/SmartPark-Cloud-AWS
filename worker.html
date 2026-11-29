@@ -1,0 +1,149 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Parking - Worker Dashboard</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 50px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 14px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+        }
+
+        h1 {
+            text-align: center;
+            color: #123b65;
+            font-size: 25px;
+        }
+
+        p {
+            text-align: center;
+            color: #64748b;
+        }
+
+        label {
+            display: block;
+            margin-top: 22px;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        select, button {
+            width: 100%;
+            padding: 13px;
+            border-radius: 7px;
+            font-size: 16px;
+        }
+
+        select {
+            border: 1px solid #cbd5e1;
+            background: white;
+        }
+
+        button {
+            margin-top: 25px;
+            border: none;
+            background: #123b65;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        #message {
+            margin-top: 20px;
+            text-align: center;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Worker Dashboard</h1>
+    <p>Smart Parking Management System</p>
+
+    <label for="slot">Select Parking Slot</label>
+    <select id="slot">
+        <option value="P1">Parking Slot P1</option>
+        <option value="P2">Parking Slot P2</option>
+        <option value="P3">Parking Slot P3</option>
+        <option value="P4">Parking Slot P4</option>
+    </select>
+
+    <label for="status">Select Slot Status</label>
+    <select id="status">
+        <option value="Available">Available</option>
+        <option value="Occupied">Occupied</option>
+        <option value="Reserved">Reserved</option>
+    </select>
+
+    <button id="updateBtn" onclick="updateSlot()">Update Status</button>
+
+    <div id="message"></div>
+</div>
+
+<script>
+    const API_URL = "https://1k3a4je72l.execute-api.ap-south-1.amazonaws.com/slots";
+
+    async function updateSlot() {
+        const slot_id = document.getElementById("slot").value;
+        const status = document.getElementById("status").value;
+        const message = document.getElementById("message");
+        const button = document.getElementById("updateBtn");
+
+        button.disabled = true;
+        button.textContent = "Updating...";
+        message.textContent = "";
+
+        try {
+            const response = await fetch(API_URL, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ slot_id, status })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.message || "Update failed");
+            }
+
+            message.style.color = "green";
+            message.textContent = result.message || "Parking slot updated successfully!";
+
+        } catch (error) {
+            message.style.color = "red";
+            message.textContent = "Error: " + error.message;
+        } finally {
+            button.disabled = false;
+            button.textContent = "Update Status";
+        }
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,657 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Parking - Book Your Slot</title>
+
+<!-- PDF Library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f3f6fb;
+    color: #172033;
+}
+
+header {
+    background: #142d4e;
+    color: white;
+    padding: 24px;
+    text-align: center;
+}
+
+header h1 {
+    margin: 0 0 8px;
+}
+
+.container {
+    max-width: 650px;
+    margin: 30px auto;
+    padding: 20px;
+}
+
+.card {
+    background: white;
+    padding: 24px;
+    border-radius: 14px;
+    box-shadow: 0 4px 18px #00000012;
+    margin-bottom: 20px;
+}
+
+h2 {
+    margin-top: 0;
+}
+
+.slots {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.slot {
+    border: 2px solid #ddd;
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+}
+
+.available {
+    border-color: #16a34a;
+    background: #f0fdf4;
+}
+
+.reserved {
+    border-color: #dc2626;
+    background: #fef2f2;
+}
+
+.slot strong {
+    display: block;
+    font-size: 20px;
+    margin-bottom: 6px;
+}
+
+label {
+    display: block;
+    font-weight: bold;
+    margin: 15px 0 7px;
+}
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 16px;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    background: #1769d2;
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 18px;
+}
+
+button:disabled {
+    background: #999;
+    cursor: not-allowed;
+}
+
+#message {
+    margin-top: 15px;
+    line-height: 1.6;
+}
+
+.receipt {
+    background: #f0fdf4;
+    border: 1px solid #16a34a;
+    padding: 18px;
+    border-radius: 10px;
+    line-height: 1.8;
+}
+
+.receipt-heading {
+    font-size: 19px;
+    color: #15803d;
+    display: block;
+    margin-bottom: 8px;
+}
+
+.download-btn {
+    background: #15803d;
+    margin-top: 12px;
+}
+
+.download-btn:hover {
+    background: #166534;
+}
+
+footer {
+    text-align: center;
+    color: #777;
+    padding: 20px;
+}
+
+@media(max-width:480px) {
+    .container {
+        padding: 12px;
+        margin: 15px auto;
+    }
+
+    .card {
+        padding: 18px;
+    }
+
+    header {
+        padding: 20px 10px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>Smart Parking System</h1>
+    <p>Book Your Parking Slot Online</p>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h2>Parking Availability</h2>
+
+        <div class="slots" id="slots">
+            Loading parking slots...
+        </div>
+
+        <button onclick="loadSlots()">
+            Refresh Availability
+        </button>
+    </div>
+
+    <div class="card">
+        <h2>Book Your Slot</h2>
+
+        <form id="bookingForm">
+
+            <label for="name">Customer Name</label>
+            <input
+                id="name"
+                type="text"
+                maxlength="60"
+                required
+                placeholder="Enter your name"
+            >
+
+            <label for="vehicle">Vehicle Number</label>
+            <input
+                id="vehicle"
+                type="text"
+                maxlength="20"
+                required
+                placeholder="Example: MH31AB1234"
+            >
+
+            <label for="slot">Select Available Slot</label>
+            <select id="slot" required>
+                <option value="">Loading available slots...</option>
+            </select>
+
+            <button type="submit" id="bookBtn">
+                Book Now
+            </button>
+
+        </form>
+
+        <div id="message"></div>
+
+    </div>
+
+</div>
+
+<footer>
+    Smart Parking Management System | 20-Minute Reservation
+</footer>
+
+<script>
+
+const API_URL =
+"https://1k3a4je72l.execute-api.ap-south-1.amazonaws.com";
+
+const STORAGE_KEY = "smartParkingActiveBooking";
+
+let timerId = null;
+
+
+// ===================================
+// LOAD PARKING SLOTS
+// ===================================
+
+async function loadSlots() {
+
+    const slotBox = document.getElementById("slots");
+    const select = document.getElementById("slot");
+
+    try {
+
+        const response = await fetch(API_URL + "/slots");
+
+        if (!response.ok) {
+            throw new Error("API request failed");
+        }
+
+        const data = await response.json();
+
+        const slots = data.parkingSlots || [];
+
+        slotBox.innerHTML = "";
+
+        select.innerHTML =
+        '<option value="">Select a slot</option>';
+
+        slots.sort((a, b) =>
+            a.slotId.localeCompare(b.slotId)
+        );
+
+        slots.forEach(item => {
+
+            const available =
+            item.status === "Available";
+
+            const card = document.createElement("div");
+
+            card.className =
+            "slot " + (available ? "available" : "reserved");
+
+            card.innerHTML =
+            "<strong>" + item.slotId + "</strong>" +
+            item.status;
+
+            slotBox.appendChild(card);
+
+            if (available) {
+
+                const option =
+                document.createElement("option");
+
+                option.value = item.slotId;
+
+                option.textContent =
+                item.slotId + " - Available";
+
+                select.appendChild(option);
+            }
+
+        });
+
+        if (select.options.length === 1) {
+
+            select.innerHTML =
+            '<option value="">No slots available</option>';
+        }
+
+    } catch (error) {
+
+        slotBox.textContent =
+        "Unable to load parking data: " + error.message;
+
+        select.innerHTML =
+        '<option value="">Unable to load slots</option>';
+    }
+}
+
+
+// ===================================
+// SHOW BOOKING CONFIRMATION
+// ===================================
+
+function showBooking(booking) {
+
+    const message = document.getElementById("message");
+
+    message.innerHTML = "";
+
+    const receipt = document.createElement("div");
+
+    receipt.className = "receipt";
+
+    const heading = document.createElement("strong");
+
+    heading.className = "receipt-heading";
+
+    heading.textContent = "Booking Confirmed!";
+
+    receipt.appendChild(heading);
+
+    [
+        "Slot: " + booking.slot_id,
+        "Name: " + booking.name,
+        "Vehicle: " + booking.vehicle_number,
+        "Reservation: 20 minutes"
+    ].forEach(line => {
+
+        const p = document.createElement("div");
+
+        p.textContent = line;
+
+        receipt.appendChild(p);
+
+    });
+
+    const timer = document.createElement("div");
+
+    timer.style.fontWeight = "bold";
+
+    receipt.appendChild(timer);
+
+    message.appendChild(receipt);
+
+
+    // ===================================
+    // DOWNLOAD PDF BUTTON
+    // ===================================
+
+    const downloadBtn = document.createElement("button");
+
+    downloadBtn.className = "download-btn";
+
+    downloadBtn.textContent = "Download Receipt PDF";
+
+    downloadBtn.onclick = function () {
+
+        if (!window.jspdf) {
+
+            alert("PDF library not loaded. Please try again.");
+
+            return;
+        }
+
+        const { jsPDF } = window.jspdf;
+
+        const doc = new jsPDF();
+
+        const expiryDate =
+        new Date(Number(booking.expires_at) * 1000);
+
+        const bookingTime =
+        new Date((Number(booking.expires_at) - 1200) * 1000);
+
+        doc.setFont("helvetica", "bold");
+
+        doc.setFontSize(20);
+
+        doc.text("SMART PARKING SYSTEM", 105, 25, {
+            align: "center"
+        });
+
+        doc.setFontSize(15);
+
+        doc.text("PARKING BOOKING RECEIPT", 105, 40, {
+            align: "center"
+        });
+
+        doc.setLineWidth(0.5);
+
+        doc.line(20, 48, 190, 48);
+
+        doc.setFont("helvetica", "normal");
+
+        doc.setFontSize(12);
+
+        doc.text("Booking Status: CONFIRMED", 20, 65);
+
+        doc.text("Slot ID: " + booking.slot_id, 20, 80);
+
+        doc.text("Customer Name: " + booking.name, 20, 95);
+
+        doc.text(
+            "Vehicle Number: " + booking.vehicle_number,
+            20, 110
+        );
+
+        doc.text(
+            "Booking Time: " + bookingTime.toLocaleString("en-IN"),
+            20, 125
+        );
+
+        doc.text(
+            "Expiry Time: " + expiryDate.toLocaleString("en-IN"),
+            20, 140
+        );
+
+        doc.text("Reservation Duration: 20 Minutes", 20, 155);
+
+        doc.line(20, 170, 190, 170);
+
+        doc.setFontSize(11);
+
+        doc.text(
+            "Thank you for using Smart Parking System!",
+            105, 185,
+            { align: "center" }
+        );
+
+        doc.save(
+            "SmartParking_Receipt_" +
+            booking.slot_id + ".pdf"
+        );
+
+    };
+
+    message.appendChild(downloadBtn);
+
+
+    // ===================================
+    // LIVE COUNTDOWN
+    // ===================================
+
+    if (timerId) {
+        clearInterval(timerId);
+    }
+
+    function updateTimer() {
+
+        const remaining = Math.max(
+            0,
+            Math.floor(
+                (Number(booking.expires_at) * 1000 - Date.now()) / 1000
+            )
+        );
+
+        const minutes = Math.floor(remaining / 60);
+
+        const seconds = remaining % 60;
+
+        if (remaining > 0) {
+
+            timer.textContent =
+            "Time remaining: " +
+            minutes + ":" +
+            String(seconds).padStart(2, "0");
+
+        } else {
+
+            timer.textContent =
+            "Reservation time ended. Please check slot availability.";
+
+            clearInterval(timerId);
+
+            localStorage.removeItem(STORAGE_KEY);
+        }
+    }
+
+    updateTimer();
+
+    timerId = setInterval(updateTimer, 1000);
+
+}
+
+
+// ===================================
+// BOOKING FORM SUBMISSION
+// ===================================
+
+document.getElementById("bookingForm")
+.addEventListener("submit", async function(e) {
+
+    e.preventDefault();
+
+    const button = document.getElementById("bookBtn");
+
+    const message = document.getElementById("message");
+
+    const name =
+    document.getElementById("name").value.trim();
+
+    const vehicle =
+    document.getElementById("vehicle").value.trim().toUpperCase();
+
+    const slot =
+    document.getElementById("slot").value;
+
+    if (!slot) {
+
+        message.textContent =
+        "Please select an available slot.";
+
+        return;
+    }
+
+    button.disabled = true;
+
+    button.textContent = "Booking...";
+
+    try {
+
+        const response = await fetch(API_URL + "/book", {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+
+                slot_id: slot,
+
+                name: name,
+
+                vehicle_number: vehicle
+
+            })
+
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+
+            throw new Error(
+                result.message || "Booking failed"
+            );
+        }
+
+        const booking = {
+
+            slot_id: result.slot_id,
+
+            name: name,
+
+            vehicle_number: vehicle,
+
+            expires_at: Number(result.expires_at)
+
+        };
+
+        // Save booking details in browser
+
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify(booking)
+        );
+
+        showBooking(booking);
+
+        document.getElementById("bookingForm").reset();
+
+        await loadSlots();
+
+    } catch (error) {
+
+        message.textContent = error.message;
+
+    } finally {
+
+        button.disabled = false;
+
+        button.textContent = "Book Now";
+    }
+
+});
+
+
+// ===================================
+// RESTORE BOOKING AFTER REFRESH
+// ===================================
+
+function restoreBooking() {
+
+    try {
+
+        const saved =
+        localStorage.getItem(STORAGE_KEY);
+
+        if (!saved) {
+            return;
+        }
+
+        const booking = JSON.parse(saved);
+
+        if (
+            Number(booking.expires_at) * 1000 > Date.now()
+        ) {
+
+            showBooking(booking);
+
+        } else {
+
+            localStorage.removeItem(STORAGE_KEY);
+        }
+
+    } catch (error) {
+
+        localStorage.removeItem(STORAGE_KEY);
+    }
+}
+
+
+// ===================================
+// INITIALIZE WEBSITE
+// ===================================
+
+restoreBooking();
+
+loadSlots();
+
+setInterval(loadSlots, 10000);
+
+</script>
+
+</body>
+</html>
